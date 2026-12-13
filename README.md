@@ -132,11 +132,14 @@ docker logs -f laravel_lego      # warten, bis das Zertifikat ausgestellt ist
 ### 5. Laravel einrichten
 
 ```sh
-docker exec -u www-data laravel_app composer install      # nur bei geklonter App
-docker exec -u www-data laravel_app php artisan key:generate
-docker exec -u www-data laravel_app php artisan migrate --force
-docker exec -u www-data laravel_app php artisan install:broadcasting --reverb   # falls noch nicht vorhanden
+docker exec -u www-data <prefix>_app composer install      # nur bei geklonter App
+./artisan key:generate
+./artisan migrate --force
+./artisan install:broadcasting --reverb   # falls noch nicht vorhanden
 ```
+
+`./artisan` im Projektordner ruft `php artisan` im laufenden `app`-Container auf, immer als
+`www-data` (siehe „Artisan auf dem Host“ unten).
 
 Die Container heißen `<CONTAINER_PREFIX>_app`, `_web`, `_queue`, `_reverb`, `_scheduler`, `_redis`, `_lego`.
 
@@ -270,12 +273,14 @@ braucht, entfernt den zweiten `listen 443`-Block in der nginx-Vorlage und die
   pro Instanz lokal. Ebenso nötig: derselbe `APP_KEY` auf allen Instanzen, sonst scheitern
   `encrypted`-Casts mit „The MAC is invalid.“.
 - **`queue:work`** hält den Code im Speicher: nach einem Deploy
-  `docker exec -u www-data <prefix>_app php artisan queue:restart`. `--max-time=3600` startet
+  `./artisan queue:restart`. `--max-time=3600` startet
   den Worker zusätzlich stündlich neu. `--tries=1` und `--timeout=300` an die eigenen Jobs
   anpassen; `REDIS_QUEUE_RETRY_AFTER` muss größer als `--timeout` sein.
 - **Artisan auf dem Host** gibt es nicht; der Name `redis` existiert ohnehin nur im Docker-Netz.
   Befehle mit `-u www-data` im Container ausführen. Als root angelegte Cache-Dateien kann
-  PHP-FPM später nicht überschreiben.
+  PHP-FPM später nicht überschreiben. Das Skript `./artisan` erledigt das: Es ruft
+  `docker compose exec -u www-data app php artisan …` auf (ohne Terminal mit `-T`, etwa in
+  Skripten) und setzt `DOCKER_CONFIG` wie `start.sh`.
 
 ## Scheduler
 
@@ -324,7 +329,7 @@ Vom NAS aus ist `LAN_IP` nicht erreichbar, daher aus dem Webserver-Container:
 docker exec <prefix>_web curl -s -o /dev/null -w "%{http_code}\n" \
     --resolve laravel.example.com:443:127.0.0.1 https://laravel.example.com/
 docker exec <prefix>_redis redis-cli ping
-docker exec -u www-data <prefix>_app php artisan tinker --execute="Cache::put('t', 1, 60); dump(Cache::get('t'));"
+./artisan tinker --execute="Cache::put('t', 1, 60); dump(Cache::get('t'));"
 openssl x509 -in docker/letsencrypt/certificates/laravel.example.com.crt -noout -issuer -enddate
 ```
 
@@ -352,7 +357,7 @@ openssl x509 -in docker/letsencrypt/certificates/laravel.example.com.crt -noout 
 ./start.sh --build               # Image neu bauen und starten
 docker compose ps
 docker compose logs -f webserver app queue
-docker exec -u www-data <prefix>_app php artisan optimize:clear
+./artisan optimize:clear         # beliebiger Artisan-Befehl im app-Container
 docker compose down              # stoppen
 ```
 
