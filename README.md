@@ -141,7 +141,15 @@ docker exec -u www-data laravel_app php artisan install:broadcasting --reverb   
 Die Container heißen `<CONTAINER_PREFIX>_app`, `_web`, `_queue`, `_reverb`, `_scheduler`, `_redis`, `_lego`.
 
 Frontend-Assets mit einem Wegwerf-Container bauen (Vite 7 braucht Node ≥ 20, das PHP-Image
-hat kein Node):
+hat kein Node). Nötig nach jeder Änderung an `src/resources/css` oder `src/resources/js`
+und nach Änderungen an `VITE_*`-Werten in `src/.env` (werden beim Build ins JS-Bundle
+eingebacken, daher Bundles nie zwischen Instanzen kopieren):
+
+```sh
+./build-assets.sh
+```
+
+Das Skript führt aus:
 
 ```sh
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/src:/app" -w /app \
